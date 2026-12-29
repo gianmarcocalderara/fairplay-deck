@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Fair Play Deck</title>
+
+  <!-- iOS Home Screen / PWA Settings -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Fair Play" />
+  <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="manifest.json" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #0f172a;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-20 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 py-3">
+    <div class="max-w-lg mx-auto flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight text-white">Fair Play Deck</h1>
+        <p id="syncStatus" class="text-[11px] text-emerald-400">Connecting to cloud...</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="toggleRedealerBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700">
+          Re-Deal
+        </button>
+        <button id="addCardBtn" class="px-3 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-xs font-semibold text-white">
+          + Card
+        </button>
+      </div>
+    </div>
+
+    <!-- Owner Balance Summary -->
+    <div class="max-w-lg mx-auto grid grid-cols-3 gap-2 mt-3">
+      <div class="bg-slate-800/80 border border-slate-700/70 rounded-xl p-2 text-center">
+        <div id="countGianni" class="text-base font-bold text-sky-400">0</div>
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Gianni <span id="dgGianni" class="text-amber-400">(0 DG)</span></div>
+      </div>
+      <div class="bg-slate-800/80 border border-slate-700/70 rounded-xl p-2 text-center">
+        <div id="countDove" class="text-base font-bold text-pink-400">0</div>
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Dove <span id="dgDove" class="text-amber-400">(0 DG)</span></div>
+      </div>
+      <div class="bg-slate-800/80 border border-slate-700/70 rounded-xl p-2 text-center">
+        <div id="countDeck" class="text-base font-bold text-amber-300">0</div>
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">In Deck</div>
+      </div>
+    </div>
+
+    <!-- Filter Tabs -->
+    <div id="filterTabs" class="max-w-lg mx-auto flex gap-1.5 overflow-x-auto no-scrollbar mt-3 pb-0.5">
+      <button data-filter="all" class="tab-btn px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-900 shrink-0">All</button>
+      <button data-filter="unassigned" class="tab-btn px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 shrink-0">Deck</button>
+      <button data-filter="gianni" class="tab-btn px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 shrink-0">Gianni</button>
+      <button data-filter="dove" class="tab-btn px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 shrink-0">Dove</button>
+      <button data-filter="culled" class="tab-btn px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 shrink-0">Out of Play</button>
+    </div>
+  </header>
+
+  <!-- Main Board View -->
+  <main id="boardView" class="flex-1 max-w-lg w-full mx-auto px-4 py-4 space-y-3 pb-24">
+    <div id="cardList" class="space-y-3"></div>
+    <div id="emptyState" class="hidden text-center py-12 text-slate-400 text-sm">
+      No cards here yet.<br/>Tap <strong class="text-indigo-400">+ Card</strong> to add your first card.
+    </div>
+  </main>
+
+  <!-- Re-Deal Mode View -->
+  <main id="redealView" class="hidden flex-1 max-w-lg w-full mx-auto px-4 py-6 flex flex-col justify-between pb-10">
+    <div>
+      <div class="flex items-center justify-between mb-4">
+        <span class="text-xs uppercase tracking-wider text-slate-400">Re-Deal Mode</span>
+        <span id="redealProgress" class="text-xs font-semibold text-indigo-400">1 / 1</span>
+      </div>
+      <div id="redealCardBox" class="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-xl min-h-[260px] flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span id="redealSuit" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-700 text-slate-200">Home</span>
+            <span id="redealDG" class="hidden text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">DAILY GRIND</span>
+          </div>
+          <h2 id="redealTitle" class="text-2xl font-bold text-white mb-3">Card Title</h2>
+          <div class="text-xs uppercase tracking-wider text-slate-400 mb-1">Minimum Standard of Care</div>
+          <p id="redealMSC" class="text-sm text-slate-200 whitespace-pre-wrap">—</p>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-700/80 text-xs text-slate-400">
+          Currently: <span id="redealCurrentOwner" class="text-slate-200 font-medium">Deck</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 mt-6">
+      <button data-assign="gianni" class="assign-btn py-3.5 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-300 font-semibold text-sm active:scale-95">Gianni</button>
+      <button data-assign="dove" class="assign-btn py-3.5 rounded-xl bg-pink-500/20 border border-pink-500/40 text-pink-300 font-semibold text-sm active:scale-95">Dove</button>
+      <button data-assign="unassigned" class="assign-btn py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-300 font-medium text-sm active:scale-95">Keep in Deck</button>
+      <button data-assign="culled" class="assign-btn py-3 rounded-xl bg-slate-800 border border-slate-700 text-slate-400 font-medium text-sm active:scale-95">Out of Play</button>
+    </div>
+  </main>
+
+  <!-- Add/Edit Card Modal -->
+  <div id="cardModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-900 border-t sm:border border-slate-700 w-full max-w-lg rounded-t-2xl sm:rounded-2xl p-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="modalTitle" class="text-lg font-bold text-white">New Card</h2>
+        <button id="closeModalBtn" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <form id="cardForm" class="space-y-4">
+        <input type="hidden" id="cardId" />
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Card Title *</label>
+          <input id="cardTitle" type="text" required placeholder="e.g., Groceries, Dishes, Laundry"
+            class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Suit</label>
+            <select id="cardSuit" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm">
+              <option value="Home">🏠 Home</option>
+              <option value="Out">🚗 Out</option>
+              <option value="Caregiving">❤️ Caregiving</option>
+              <option value="Magic">✨ Magic</option>
+              <option value="Wild">⭐ Wild</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Owner</label>
+            <select id="cardOwner" class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm">
+              <option value="unassigned">Deck (Unassigned)</option>
+              <option value="gianni">Gianni</option>
+              <option value="dove">Dove</option>
+              <option value="culled">Out of Play</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 cursor-pointer">
+          <span class="text-sm text-slate-200">Daily Grind (repeats daily)</span>
+          <input id="cardDailyGrind" type="checkbox" class="w-4 h-4 accent-amber-400" />
+        </label>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Minimum Standard of Care (CPE)</label>
+          <textarea id="cardMSC" rows="3" placeholder="What does 'done' look like for Conception, Planning, and Execution?"
+            class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:border-indigo-500"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Notes</label>
+          <textarea id="cardNotes" rows="2" placeholder="Frequency, tips, or reminders"
+            class="w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-sm focus:outline-none focus:border-indigo-500"></textarea>
+        </div>
+
+        <div class="flex items-center gap-3 pt-2">
+          <button type="button" id="deleteCardBtn" class="hidden px-4 py-2.5 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/30 text-sm font-medium">
+            Delete
+          </button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-sm font-semibold">
+            Save Card
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Firebase App + Firestore -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCUr67nkgKRZrEx5mKSMCPC7Axi39CjH1E",
+      authDomain: "fairplay-deck.firebaseapp.com",
+      projectId: "fairplay-deck",
+      storageBucket: "fairplay-deck.firebasestorage.app",
+      messagingSenderId: "70227570898",
+      appId: "1:70227570898:web:2436253bea1fcc48f7fd0b"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const cardsCol = collection(db, "cards");
+
+    let allCards = [];
+    let currentFilter = "all";
+    let inRedealMode = false;
+    let redealIndex = 0;
+
+    const ownerLabels = {
+      unassigned: "Deck",
+      gianni: "Gianni",
+      dove: "Dove",
+      culled: "Out of Play"
+    };
+    const ownerColors = {
+      unassigned: "bg-amber-500/20 text-amber-300",
+      gianni: "bg-sky-500/20 text-sky-300",
+      dove: "bg-pink-500/20 text-pink-300",
+      culled: "bg-slate-700 text-slate-400"
+    };
+    const suitIcons = {
+      Home: "🏠", Out: "🚗", Caregiving: "❤️", Magic: "✨", Wild: "⭐"
+    };
+
+    // Real-time listener
+    onSnapshot(query(cardsCol, orderBy("createdAt", "desc")), (snapshot) => {
+      allCards = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+      document.getElementById("syncStatus").textContent = "Synced live • " + allCards.length + " cards";
+      document.getElementById("syncStatus").className = "text-[11px] text-emerald-400";
+      render();
+    }, (err) => {
+      console.error(err);
+      document.getElementById("syncStatus").textContent = "Database error (check Firestore setup)";
+      document.getElementById("syncStatus").className = "text-[11px] text-rose-400";
+    });
+
+    function render() {
+      // Counts
+      const gCards = allCards.filter(c => c.owner === "gianni");
+      const dCards = allCards.filter(c => c.owner === "dove");
+      const uCards = allCards.filter(c => c.owner === "unassigned");
+
+      document.getElementById("countGianni").textContent = gCards.length;
+      document.getElementById("dgGianni").textContent = `(${gCards.filter(c => c.isDailyGrind).length} DG)`;
+      document.getElementById("countDove").textContent = dCards.length;
+      document.getElementById("dgDove").textContent = `(${dCards.filter(c => c.isDailyGrind).length} DG)`;
+      document.getElementById("countDeck").textContent = uCards.length;
+
+      // Board List
+      const listEl = document.getElementById("cardList");
+      const emptyEl = document.getElementById("emptyState");
+      const filtered = currentFilter === "all"
+        ? allCards
+        : allCards.filter(c => c.owner === currentFilter);
+
+      listEl.innerHTML = "";
+      if (filtered.length === 0) {
+        emptyEl.classList.remove("hidden");
+      } else {
+        emptyEl.classList.add("hidden");
+        filtered.forEach(card => {
+          const el = document.createElement("div");
+          el.className = "bg-slate-800/90 border border-slate-700/80 rounded-2xl p-4 active:bg-slate-800 cursor-pointer";
+          el.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-base">${suitIcons[card.suit] || "📌"}</span>
+                <h3 class="font-semibold text-white text-sm">${escapeHtml(card.title)}</h3>
+                ${card.isDailyGrind ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">DAILY</span>` : ""}
+              </div>
+              <span class="text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0 ${ownerColors[card.owner] || ownerColors.unassigned}">
+                ${ownerLabels[card.owner] || "Deck"}
+              </span>
+            </div>
+            ${card.minimumStandard ? `<p class="text-xs text-slate-300 mt-2 line-clamp-2"><span class="text-slate-500">MSC:</span> ${escapeHtml(card.minimumStandard)}</p>` : ""}
+          `;
+          el.onclick = () => openModal(card);
+          listEl.appendChild(el);
+        });
+      }
+
+      if (inRedealMode) renderRedeal();
+    }
+
+    function renderRedeal() {
+      const pool = allCards.filter(c => c.owner !== "culled");
+      if (pool.length === 0) {
+        document.getElementById("redealTitle").textContent = "No active cards";
+        document.getElementById("redealMSC").textContent = "Add some cards first to use Re-Deal Mode.";
+        document.getElementById("redealProgress").textContent = "0 / 0";
+        return;
+      }
+      if (redealIndex >= pool.length) redealIndex = 0;
+      const card = pool[redealIndex];
+      document.getElementById("redealProgress").textContent = `${redealIndex + 1} / ${pool.length}`;
+      document.getElementById("redealSuit").textContent = `${suitIcons[card.suit] || ""} ${card.suit}`;
+      document.getElementById("redealTitle").textContent = card.title;
+      document.getElementById("redealMSC").textContent = card.minimumStandard || "No Minimum Standard set yet.";
+      document.getElementById("redealCurrentOwner").textContent = ownerLabels[card.owner] || "Deck";
+      document.getElementById("redealDG").classList.toggle("hidden", !card.isDailyGrind);
+      document.getElementById("redealCardBox").dataset.cardId = card.id;
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          b.className = b === btn
+            ? "tab-btn px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-900 shrink-0"
+            : "tab-btn px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 shrink-0";
+        });
+        render();
+      });
+    });
+
+    // Re-deal toggle
+    document.getElementById("toggleRedealerBtn").addEventListener("click", (e) => {
+      inRedealMode = !inRedealMode;
+      e.target.textContent = inRedealMode ? "Board" : "Re-Deal";
+      document.getElementById("boardView").classList.toggle("hidden", inRedealMode);
+      document.getElementById("filterTabs").classList.toggle("hidden", inRedealMode);
+      document.getElementById("redealView").classList.toggle("hidden", !inRedealMode);
+      if (inRedealMode) {
+        redealIndex = 0;
+        renderRedeal();
+      }
+    });
+
+    // Assign in Re-Deal mode
+    document.querySelectorAll(".assign-btn").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const cardId = document.getElementById("redealCardBox").dataset.cardId;
+        if (!cardId) return;
+        const newOwner = btn.dataset.assign;
+        redealIndex++;
+        await updateDoc(doc(db, "cards", cardId), { owner: newOwner });
+      });
+    });
+
+    // Modal controls
+    const modal = document.getElementById("cardModal");
+    const form = document.getElementById("cardForm");
+    const deleteBtn = document.getElementById("deleteCardBtn");
+
+    function openModal(card = null) {
+      document.getElementById("modalTitle").textContent = card ? "Edit Card" : "New Card";
+      document.getElementById("cardId").value = card ? card.id : "";
+      document.getElementById("cardTitle").value = card ? card.title : "";
+      document.getElementById("cardSuit").value = card ? card.suit : "Home";
+      document.getElementById("cardOwner").value = card ? card.owner : "unassigned";
+      document.getElementById("cardDailyGrind").checked = card ? !!card.isDailyGrind : false;
+      document.getElementById("cardMSC").value = card ? card.minimumStandard || "" : "";
+      document.getElementById("cardNotes").value = card ? card.notes || "" : "";
+      deleteBtn.classList.toggle("hidden", !card);
+      modal.classList.remove("hidden");
+    }
+
+    document.getElementById("addCardBtn").addEventListener("click", () => openModal(null));
+    document.getElementById("closeModalBtn").addEventListener("click", () => modal.classList.add("hidden"));
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("cardId").value;
+      const data = {
+        title: document.getElementById("cardTitle").value.trim(),
+        suit: document.getElementById("cardSuit").value,
+        owner: document.getElementById("cardOwner").value,
+        isDailyGrind: document.getElementById("cardDailyGrind").checked,
+        minimumStandard: document.getElementById("cardMSC").value.trim(),
+        notes: document.getElementById("cardNotes").value.trim(),
+      };
+      modal.classList.add("hidden");
+      if (id) {
+        await updateDoc(doc(db, "cards", id), data);
+      } else {
+        await addDoc(cardsCol, { ...data, createdAt: Date.now() });
+      }
+    });
+
+    deleteBtn.addEventListener("click", async () => {
+      const id = document.getElementById("cardId").value;
+      if (!id) return;
+      modal.classList.add("hidden");
+      await deleteDoc(doc(db, "cards", id));
+    });
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[m]);
+    }
+  </script>
+</body>
+</html>
